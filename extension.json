@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 1,
+  "id": "slack",
+  "name": "Slack (unofficial)",
+  "version": "0.2.0",
+  "description": "Read, search and answer Slack messages in all your workspaces, through Slack's own web app in a window. Not made or approved by Slack. Agents see nothing until you open a workspace to them.",
+  "category": "communication",
+  "enabledByDefault": false,
+  "tab": {
+    "title": "Slack",
+    "description": "Open Slack, and check and send what agents drafted.",
+    "icon": "mail",
+    "page": "page.html"
+  },
+  "settingsPage": "page.html",
+  "mcp": {
+    "command": "/bin/sh",
+    "args": [
+      "${extensionDir}/run.sh"
+    ]
+  }
+}

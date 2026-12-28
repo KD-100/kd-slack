@@ -1,0 +1,27 @@
+[package]
+name = "kd-slack"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Unofficial Slack extension for KDCode"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+futures-util = "0.3.34"
+jiff = "1.1.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["form", "rustls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread", "sync", "time", "fs", "net", "process", "io-util"] }
+uuid = { version = "1.30.0", features = ["v4"] }
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.19", default-features = false }
+tao = "0.35"
+wry = "0.55"

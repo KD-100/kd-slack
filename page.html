@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Slack</title>
+<style>
+  /* Sizes, radii and control shapes follow KDCode's own buttons, inputs and menus. */
+  :root {
+    --control: var(--control-radius, 8px);
+    --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+    --line: color-mix(in srgb, var(--border) 75%, transparent);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--background); color: var(--foreground); font: 13px/1.5 var(--font-sans, system-ui, sans-serif); -webkit-font-smoothing: antialiased; accent-color: var(--primary); }
+  body.settings { background: transparent; }
+  button, input, textarea, select { font: inherit; color: inherit; margin: 0; }
+  h2, h3, p, ul { margin: 0; padding: 0; }
+  h2 { font-size: 14px; font-weight: 600; }
+  h3 { font-size: 13px; font-weight: 600; }
+  [hidden] { display: none !important; }
+  button { height: 28px; padding: 0 10px; border: 1px solid var(--input, var(--border)); border-radius: var(--control); background: var(--popover, var(--card)); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .12s; }
+  button:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 6%, var(--popover, var(--card))); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.main { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  button.main:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 90%, var(--background)); }
+  button.quiet { background: none; border-color: transparent; }
+  button.quiet:hover:not(:disabled) { background: var(--hover); }
+  button.danger { color: var(--destructive-foreground); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+  .field { width: 100%; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--input, var(--border)); border-radius: var(--control); background: var(--background); }
+  textarea.field { height: auto; min-height: 64px; padding: 7px 10px; resize: vertical; field-sizing: content; max-height: 320px; }
+  .soft { color: var(--muted-foreground); }
+  .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .words { white-space: pre-wrap; overflow-wrap: anywhere; }
+  [role=alert] { color: var(--destructive-foreground); overflow-wrap: anywhere; }
+
+  #app { display: grid; gap: 24px; max-width: 680px; margin: 0 auto; padding: 20px 16px 32px; }
+  .settings #app { max-width: none; padding: 2px; }
+  section { display: grid; gap: 10px; min-width: 0; }
+  section > div { display: grid; gap: 10px; min-width: 0; }
+  .item { display: grid; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: calc(var(--control) + 3px); }
+  .warn { display: grid; gap: 8px; padding: 12px; border-radius: calc(var(--control) + 3px); background: color-mix(in srgb, var(--destructive, #d33) 10%, transparent); }
+  .warn ul { display: grid; gap: 5px; padding-left: 18px; }
+  .check { min-height: 24px; display: flex; gap: 8px; align-items: flex-start; font-weight: 500; }
+  .check input { margin-top: 3px; }
+  .set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 4px 16px; align-items: center; }
+  .set small { display: block; font-size: 12px; color: var(--muted-foreground); }
+  @media (max-width: 460px) { .set { grid-template-columns: minmax(0, 1fr); } }
+  .quote { padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted-foreground); }
+  .chats { max-height: 240px; overflow-y: auto; display: grid; gap: 2px; }
+  .chats label { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+  summary { cursor: pointer; }
+  details > .item, details > div { margin-top: 10px; }
+  summary { min-height: 24px; }
+  .body { display: grid; gap: 10px; padding: 4px 0 8px 18px; }
+  /* One line each, so that twenty workspaces still fit on a screen or two. */
+  .list { gap: 0 !important; border: 1px solid var(--line); border-radius: calc(var(--control) + 3px); }
+  .row { display: grid; gap: 6px; padding: 6px 12px; min-width: 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > .line { min-height: 30px; flex-wrap: nowrap; }
+  .row select { width: 160px; flex: none; }
+  .name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; background: none !important; text-align: left; }
+  .name span { overflow: hidden; text-overflow: ellipsis; }
+  .name::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border: solid var(--muted-foreground); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+  .name[aria-expanded=true]::before { transform: rotate(45deg); }
+</style>
+</head>
+<body>
+<main id="app">
+  <p id="trouble" role="alert" hidden></p>
+  <p id="word" role="status" hidden></p>
+  <section id="outgoing" hidden><h2>Sending</h2><div></div></section>
+  <section id="drafts" hidden><h2>Drafts from agents</h2><div></div></section>
+  <section id="first" hidden></section>
+  <section id="signin" hidden></section>
+  <section id="accounts" hidden><h2>Workspaces</h2><p class="soft" id="may">Choose what agents may do in each. New workspaces start closed.</p><div class="list"></div></section>
+  <section id="end" hidden></section>
+  <p class="soft" id="foot"></p>
+</main>
+<script>
+"use strict";
+const kd = window.kdcode;
+const settings = kd.view === "settings";
+document.body.classList.toggle("settings", settings);
+const $ = (id) => document.getElementById(id);
+
+/* Text always goes in as text: names and messages are other people's. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key in node) node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return node;
+}
+let wordTimer;
+function say(text, bad) {
+  const at = $(bad ? "trouble" : "word");
+  at.textContent = text;
+  at.hidden = !text;
+  if (!bad) {
+    clearTimeout(wordTimer);
+    wordTimer = setTimeout(() => { at.hidden = true; }, 12000);
+  }
+}
+async function act(what, args, button) {
+  if (button) button.disabled = true;
+  try {
+    say("", true);
+    const answer = await kd.call("tab_act", { do: what, ...args });
+    if (typeof answer === "string" && answer !== "ok") say(answer);
+    return answer;
+  } catch (e) {
+    say(e.message || String(e), true);
+    return null;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+/* Asks once more in the button itself. */
+function sure(label, question, run) {
+  let armed = false;
+  const button = el("button", { type: "button", className: "quiet danger", textContent: label });
+  button.addEventListener("click", () => {
+    if (armed) return run(button);
+    armed = true;
+    button.textContent = question;
+    setTimeout(() => { armed = false; button.textContent = label; }, 5000);
+  });
+  return button;
+}
+
+/* Keeps what is there as long as it says the same, so nothing jumps or loses
+   what the user is typing. */
+function keep(box, items, build) {
+  const old = new Map([...box.children].map((n) => [n.dataset.key, n]));
+  const nodes = items.map((item) => {
+    const key = JSON.stringify(item);
+    const node = old.get(key) || build(item);
+    node.dataset.key = key;
+    return node;
+  });
+  if (nodes.length !== box.children.length || nodes.some((n, i) => n !== box.children[i])) box.replaceChildren(...nodes);
+  box.parentElement.hidden = !items.length;
+}
+
+let state;
+const nameOf = (id) => state.accounts.length > 1 ? (state.accounts.find((a) => a.id === id) || {}).label : null;
+
+const STATES = { waiting: "Sending in a few seconds", sending: "Sending", sent: "Sent", stopped: "Stopped", failed: "Not sent", unsure: "Unclear whether it was sent. Look in Slack." };
+function outgoing(o) {
+  return el("div", { className: "item" },
+    el("div", { className: "line" },
+      el("div", { className: "grow" }, el("h3", { textContent: "To " + o.to }), el("div", { className: "soft", textContent: [STATES[o.state], nameOf(o.account)].filter(Boolean).join(", ") })),
+      o.state === "waiting" && el("button", { type: "button", textContent: "Stop", onclick: (e) => act("stop", { id: o.id }, e.target) })),
+    el("div", { className: "words", textContent: o.text }),
+    o.problem && el("div", { role: "alert", textContent: o.problem }));
+}
+
+function draft(d) {
+  const text = el("textarea", { className: "field", value: d.text, "aria-label": "Message to " + d.to });
+  const about = [nameOf(d.account), d.thread && "in a thread", d.made].filter(Boolean).join(", ");
+  return el("div", { className: "item" },
+    el("div", {}, el("h3", { textContent: "To " + d.to }), el("div", { className: "soft", textContent: about })),
+    d.first && el("div", { role: "alert", textContent: "You haven't written with this person yet. Check that it is the right one." }),
+    d.outside && el("div", { role: "alert", textContent: "People outside your organization can read this chat." }),
+    d.quote && el("div", { className: "quote words", textContent: d.quote }),
+    d.file && el("div", { textContent: "With the file " + d.file }),
+    text,
+    el("div", { className: "line" },
+      el("button", { type: "button", className: "main", textContent: "Send", onclick: (e) => act("send_draft", { id: d.id, text: text.value }, e.target) }),
+      sure("Discard", "Discard this draft?", (b) => act("discard_draft", { id: d.id }, b))));
+}
+
+const MAY = { none: "Nothing", read: "Read", draft: "Read and draft", send: "Read and send" };
+const SEEN = { none: "Closed to agents", read: "Agents read", draft: "Agents read and draft", send: "Agents read and send" };
+
+function hiding(a) {
+  const box = el("div", { className: "chats" });
+  const find = el("input", { className: "field", type: "search", placeholder: "Find a chat", "aria-label": "Find a chat" });
+  let chats = [];
+  const draw = () => box.replaceChildren(...chats
+    .filter((c) => c.name.toLowerCase().includes(find.value.trim().toLowerCase()))
+    .sort((x, y) => y.hidden - x.hidden).slice(0, 100)
+    .map((c) => el("label", {}, el("input", { type: "checkbox", checked: c.hidden, onchange: (e) => { c.hidden = e.target.checked; act("hide", { account: a.id, chat: c.id, hidden: c.hidden }); } }), el("span", { textContent: c.name }))));
+  find.addEventListener("input", draw);
+  const details = el("details", {}, el("summary", { textContent: "Chats agents can't see" }), el("div", { className: "item" }, find, box));
+  details.addEventListener("toggle", async () => {
+    if (!details.open) return;
+    try { chats = (await kd.call("tab", { chats: a.id })).chats; draw(); } catch (e) { say(e.message, true); }
+  });
+  return details;
+}
+
+/* With many workspaces, one line each. Which are open survives a redraw. */
+const opened = new Set();
+function account(a) {
+  const select = el("select", { className: "field", "aria-label": "What agents may do in " + a.label }, Object.entries(MAY).map(([value, text]) => el("option", { value, textContent: text })));
+  select.value = a.access;
+  select.addEventListener("change", async () => { if (await act("set", { account: a.id, key: "access", value: select.value }) === null) select.value = a.access; });
+  const trouble = a.problem && el("div", { role: "alert", textContent: a.problem });
+  if (!settings || !a.signed_in) return el("div", { className: "row" },
+    el("div", { className: "line" },
+      el("h3", { className: "grow words", textContent: a.label }),
+      el("span", { className: "soft", textContent: a.signed_in ? SEEN[a.access] : "Signed out" }),
+      settings && sure("Remove", "Remove its settings?", (b) => act("remove", { account: a.id }, b))), trouble);
+  const label = el("input", { className: "field", value: a.label, maxLength: 40, "aria-label": "Name" });
+  label.addEventListener("change", async () => { if (await act("set", { account: a.id, key: "label", value: label.value }) === null) label.value = a.label; });
+  const more = el("div", { className: "body", hidden: !opened.has(a.id) },
+    el("div", { className: "set" }, el("div", {}, el("span", { textContent: "Name" }), el("small", { textContent: a.url || a.team })), label), hiding(a));
+  const name = el("button", { type: "button", className: "name", "aria-expanded": String(opened.has(a.id)) }, el("span", { textContent: a.label }));
+  name.addEventListener("click", () => {
+    more.hidden = !more.hidden;
+    name.setAttribute("aria-expanded", String(!more.hidden));
+    if (more.hidden) opened.delete(a.id); else opened.add(a.id);
+  });
+  return el("div", { className: "row" }, el("div", { className: "line" }, name, select), trouble, more);
+}
+
+const RISKS = [
+  "Slack may sign you out or warn you, and administrators of a company's Slack may be told about an unusual client.",
+  "Messages an agent reads are sent to its AI provider, including what other people wrote. Check that your company allows that.",
+  "Agents make mistakes. If you let them send, they send as you.",
+  "The sign-in is kept on this computer, like in a browser. Slack can change its web app at any time, and this may then stop working.",
+];
+function first() {
+  const agree = el("input", { type: "checkbox" });
+  const button = el("button", { type: "button", className: "main", textContent: "Continue" });
+  const tick = el("span", { role: "alert" });
+  agree.addEventListener("change", () => { tick.textContent = ""; });
+  button.addEventListener("click", () => {
+    if (!agree.checked) { tick.textContent = "Tick “I understand” first."; return; }
+    act("accept", { terms: state.terms }, button);
+  });
+  return el("div", { className: "item" },
+    el("div", { className: "warn" }, el("h3", { textContent: "Use this at your own risk" }),
+      el("p", { textContent: "This is unofficial. It isn't made, approved or supported by Slack. You sign in on Slack's own web page, and agents work through that sign-in." }),
+      el("ul", {}, RISKS.map((r) => el("li", { textContent: r }))),
+      el("label", { className: "check" }, agree, el("span", { textContent: "I understand, and I take this risk for the workspaces I open to agents." }))),
+    el("div", { className: "line" }, button, tick));
+}
+function signin() {
+  const any = state.accounts.some((a) => a.signed_in);
+  const words = state.showing ? "The Slack window is open. Workspaces you sign in to show up here."
+    : any ? "All workspaces you are signed in to in the Slack window are listed below." : "Sign in once in a window of its own, to as many workspaces as you like. If Slack asks to open its app, choose to use Slack in the browser instead.";
+  return el("div", { className: "item" },
+    el("p", { className: "soft", textContent: words }),
+    el("div", { className: "line" },
+      el("button", { type: "button", className: any ? "" : "main", textContent: any ? "Open Slack" : "Sign in to Slack", onclick: (e) => act("window", { add: !any }, e.target) }),
+      any && el("button", { type: "button", textContent: "Add a workspace", onclick: (e) => act("window", { add: true }, e.target) }),
+      settings && el("button", { type: "button", className: "quiet", textContent: "Look again", onclick: (e) => act("check", {}, e.target) })));
+}
+function end() {
+  return el("div", { className: "line" }, el("span", { className: "soft grow", textContent: "Risk accepted " + state.accepted_at }),
+    sure("Delete sign-in", "Sign out here and delete all settings?", (b) => act("forget", {}, b)));
+}
+/* Built again only when what it shows changed. */
+function part(id, shown, key, build) {
+  const at = $(id);
+  at.hidden = !shown;
+  if (shown && at.dataset.key !== key) { at.dataset.key = key; at.replaceChildren(build()); }
+}
+
+function show() {
+  if (!state) return;
+  keep($("outgoing").lastElementChild, state.outgoing, outgoing);
+  keep($("drafts").lastElementChild, state.drafts, draft);
+  part("first", !state.accepted, "first", first);
+  part("signin", state.accepted, JSON.stringify([state.showing, state.accounts.map((a) => a.signed_in)]), signin);
+  keep($("accounts").lastElementChild, state.accepted ? state.accounts : [], account);
+  part("end", state.accepted && settings, state.accepted_at, end);
+  $("may").hidden = !settings;
+  $("foot").textContent = `Version ${state.version}, beta. Unofficial, not affiliated with Slack.`;
+}
+
+let failing = false;
+async function follow() {
+  for (;;) {
+    try {
+      state = await kd.call("tab", state && !failing ? { rev: state.rev } : {});
+      if (failing) say("", true);
+      failing = false;
+      show();
+    } catch (e) {
+      failing = true;
+      say(e.message || String(e), true);
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
+}
+follow();
+</script>
+</body>
+</html>
