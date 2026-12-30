@@ -14,7 +14,11 @@ Tested with one real workspace: chats, threads, search, pictures, sending text a
 
 ## Install
 
-macOS only. There is no ready-made program yet. Install [Rust](https://rustup.rs) and run `cargo build --release` in this folder. Then open Settings > Extensions > Add extension in KDCode, enter the folder's full path, and switch the extension on.
+An extension is a program that runs with your own rights, so read it before you add it. macOS only.
+
+In KDCode, open Settings > Extensions > Add extension, enter `https://github.com/KD-100/kd-slack`, press Look up and then Install. It starts switched off: switch it on and open its page.
+
+The first start downloads the program for your Mac from this repository's releases and checks it against the SHA-256 in `release.txt`. KDCode then keeps the extension up to date by itself, unless you switch that off. To build it yourself instead, install [Rust](https://rustup.rs), run `cargo build --release` in this folder and add the folder's full path in KDCode.
 
 ## Sign in
 
@@ -57,5 +61,7 @@ The sign-in stays in macOS's own web storage, as in a browser. The extension doe
 ## Development
 
 `cargo test` runs the tests. `KD_SLACK_HOME` names another data folder, `KD_SLACK_WEB` a stand-in on `http://127.0.0.1:`. `src/tools.rs` has the tools, `src/engine.rs` what is known of each workspace, `src/window.rs` the Slack window, `src/slack.rs` the talk with it and `page.html` the page.
+
+To release: raise the version in `Cargo.toml` and `extension.json`, push a `v…` tag, wait for the release, and commit its `release.txt`.
 
 MIT licensed. Slack is a trademark of its owner, named here only to say what this works with.
